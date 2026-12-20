@@ -36,7 +36,7 @@ footer{height:74px;border-top:1px solid #58443732}footer span{letter-spacing:1px
 <div class="line">已揉開 <span id="count"></span></div><div id="track"><i></i><i></i><i></i></div>
 <div id="tip"><svg viewBox="0 0 48 48"><path d="M18 25V9a3.5 3.5 0 0 1 7 0v12-5a3.5 3.5 0 0 1 7 0v6-3a3.5 3.5 0 0 1 7 0v6c0 10-4 17-13 17-7 0-10-3-18-14-3-5 2-8 6-5l4 4M12 16C0 7 16 1 28 3M7 11l5 5-6 1"/></svg><div aria-live="polite"><b id="feel"></b><p id="prompt"></p></div></div>
 <button id="help" aria-pressed="false"><svg viewBox="0 0 24 24"><path d="M2 12Q12-3 22 12 12 27 2 12Z"/><circle cx="12" cy="12" r="3"/></svg><span id="label">顯示硬塊位置</span></button>
-</aside></main><footer><span><em class="dot"></em>蜜桃黏土</span>CLAY MASSAGE　/　01</footer>
+</aside></main><footer><span><em class="dot"></em>蜜桃黏土</span>CLAY MASSAGE　/　02</footer>
 <script>
 const $=id=>document.getElementById(id),c=$('clay'),ctx=c.getContext('2d'),W=800,H=600,PI=Math.PI,rand=Math.random;
 const buf=document.createElement('canvas');buf.width=W;buf.height=H;
@@ -98,7 +98,7 @@ $('help').onclick=()=>{if(done)return fresh();idle=0;show=!show;$('help').ariaPr
 function place(e){let r=c.getBoundingClientRect();x=(e.clientX-r.left)*W/r.width;y=(e.clientY-r.top)*H/r.height}
 function inside(){return x>=0&&y>=0&&x<W&&y<H&&base[(x|0)+(y|0)*W]>0}
 c.onpointerdown=e=>{
- if(down!==null||e.button!==0)return;place(e);down=e.pointerId;c.setPointerCapture(down);px=x;py=y;ever=true;
+ if(down!==null||e.button!==0)return;place(e);down=e.pointerId;c.setPointerCapture(down);px=x;py=y;pushX=pushY=power=0;ever=true;
  if(on&&window.AudioContext){audio??=new AudioContext();audio.resume();if(inside())tone(94)}
 };
 c.onpointermove=e=>{if(down===null||down===e.pointerId)place(e)};
@@ -112,10 +112,11 @@ function crack(k){
 function proximity(k){
  let u=x-k.x,v=y-k.y,a=(u*k.ux+v*k.uy)/k.rx,b=(v*k.ux-u*k.uy)/k.ry;return a*a+b*b
 }
-let prev=performance.now(),idle=0;
+const stiff=field(),bump=field();
+let pushX=0,pushY=0,prev=performance.now(),idle=0;
 function frame(now){
  let dt=Math.min(.045,(now-prev)/1000);prev=now;
- if(down===null&&x===px&&y===py&&idle>65&&!particles.length){requestAnimationFrame(frame);return} idle=down!==null||x!==px||y!==py?0:idle+1; let vx=x-px,vy=y-py,dist=Math.hypot(vx,vy),active=down!==null&&inside(),speed=dist/(dt||.01);px=x;py=y;
+ if(down===null&&x===px&&y===py&&idle>2.3&&!particles.length){requestAnimationFrame(frame);return} idle=down!==null||x!==px||y!==py?0:idle+dt; let vx=x-px,vy=y-py,dist=Math.hypot(vx,vy),active=down!==null&&inside(),speed=dist/(dt||.01);px=x;py=y;
  power+=((active?1:0)-power)*(1-Math.exp(-dt*12));
  let k=active&&knots.find(q=>q.hp>0&&proximity(q)<2.25);
  if(k){
@@ -135,26 +136,54 @@ function frame(now){
  else tip('按住，慢慢滑動','碰到硬塊時，指圈會變成金色。')
  }
  hot=k&&k.hp?k:null;
- const step=1-Math.exp(-dt*14),decay=Math.exp(-dt*4.6);
- for(let j=0;j<ids.length;j++){let i=ids[j];dent[i]*=decay;z[i]=base[i]+dent[i]}
- if(active){
- let fx=vx/Math.max(6,dist),fy=vy/Math.max(6,dist),hard=hot?.hp||0;
- for(let b=Math.max(1,(y|0)-91);b<Math.min(H-1,y+91);b++)for(let a=Math.max(1,(x|0)-91);a<Math.min(W-1,x+91);a++){
- let i=a+b*W;if(!base[i])continue;
- let u=a-x,v=b-y,r=(u*u+v*v)/850;
- let target=power*((-45+15*r)*Math.exp(-r*.65)+.25*(fx*u+fy*v)*Math.exp(-r*.34))*(1-hard*.78)*Math.min(1,base[i]/42);
- dent[i]+=(target-dent[i])*step;z[i]=base[i]+dent[i]
- }}
+ const step=1-Math.exp(-dt*18);
+ // Smooth the motion in seconds, so the ridge follows the direction of the stroke.
+ const blend=1-Math.exp(-dt*22),scale=active?1/Math.max(1,dist,dt*235):0;
+ pushX+=(vx*scale-pushX)*blend;pushY+=(vy*scale-pushY)*blend;
+ const travel=Math.hypot(pushX,pushY),dx=pushX/(travel||1),dy=pushY/(travel||1);
  for(let q of knots){
- q.h+=(q.hp-q.h)*step;
- if(q.h<.001)continue;
- for(let b=q.y-110;b<q.y+110;b++)for(let a=q.x-110;a<q.x+110;a++){
- let i=a+W*b,u=a-q.x,v=b-q.y,l=(u*q.ux+v*q.uy)/q.rx,m=(v*q.ux-u*q.uy)/q.ry,d=l*l+m*m;
- if(d<5)z[i]+=q.h*(12+(show||hot===q?5:0))*Math.exp(-d*1.24)
- }}
+   q.h+=(q.hp-q.h)*step;
+   if(q.h<.001)continue;
+   // Evaluate the stiffness per point so the sides yield around a rigid core.
+   for(let b=q.y-125;b<=q.y+125;b++)for(let a=q.x-125;a<=q.x+125;a++){
+     let i=a+W*b,u=a-q.x,v=b-q.y,l=(u*q.ux+v*q.uy)/q.rx,m=(v*q.ux-u*q.uy)/q.ry,d=l*l+m*m;
+     if(d>4)continue;
+     let strength=q.h/(1+.42*d*d*d);
+     stiff[i]=Math.max(stiff[i],strength);
+     bump[i]+=q.h*(14+6*strength)*Math.exp(-d*1.18)
+   }
+ }
+ const relax=Math.exp(-dt*3.4),hardRelax=Math.exp(-dt*14);
+ const center=active?stiff[(x|0)+(y|0)*W]:0;
+ const depth=power*(1-.75*center);
+ for(let j=0;j<ids.length;j++){
+   let i=ids[j],s=stiff[i];
+   dent[i]*=relax+(hardRelax-relax)*s;
+   z[i]=base[i]+dent[i]+bump[i];bump[i]=0;
+ }
+ if(active){
+   const reach=148;
+   for(let b=Math.max(1,(y|0)-reach);b<Math.min(H-1,y+reach);b++)
+   for(let a=Math.max(1,(x|0)-reach);a<Math.min(W-1,x+reach);a++){
+     let i=a+b*W;if(!base[i])continue;
+     let u=a-x,v=b-y,r2=u*u+v*v;if(r2>reach*reach)continue;
+     let along=u*dx+v*dy,side=v*dx-u*dy;
+     // A broad thumb print, a displaced lip and a trailing groove.
+     let radius=45+depth*7, r=r2/(radius*radius);
+     let bowl=(23*r-68)*Math.exp(-r);
+     let lip=13*Math.exp(-((r-1.94)**2)*.43);
+     let ridge=travel*(29*Math.exp(-((along-62)**2/1130+side*side/3250))
+                      -17*Math.exp(-((along+52)**2/2200+side*side/1470)));
+     let softness=(1-.90*stiff[i])*(1-.38*center);
+     let target=power*softness*(bowl+lip+ridge)*Math.min(1,base[i]/65);
+     let change=(target-dent[i])*step*Math.min(1,(reach*reach-r2)/12000);
+     dent[i]+=change;z[i]+=change;
+   }
+ }
+ for(let j=0;j<ids.length;j++)stiff[ids[j]]=0;
  for(let j=0;j<ids.length;j++){
  let i=ids[j],a=(z[i+1]-z[i-1])*.5,b=(z[i+W]-z[i-W])*.5;
- let t=(.76+.39*a+.53*b)/Math.sqrt(1+a*a+b*b),v=shade[i]+(t-.72)*.82+dent[i]*.004;
+ let t=(.76+.39*a+.53*b)/Math.sqrt(1+a*a+b*b),v=shade[i]+(t-.72)*.82+dent[i]*.0026;
  let n=grain[i],l=Math.max(0,v-.56),s=4*i;
  data[s]=186+v*133+n;data[s+1]=63+v*142+n+l*73;data[s+2]=56+v*119+n+l*62
  }
@@ -170,7 +199,7 @@ function frame(now){
  for(let p of particles){p.life-=dt*1.35;let t=1-p.life*p.life;ctx.globalAlpha=Math.max(0,p.life);ctx.fillStyle='#fff6be';ctx.beginPath();ctx.arc(p.x+p.dx*t,p.y+p.dy*t,p.size*p.life**2,0,PI*2);ctx.fill()}
  particles=particles.filter(p=>p.life>0);ctx.globalAlpha=1;
  c.style.cursor=inside()?'none':'default';
- if(inside()){let r=active?21:15;ring(x,y,r,'#91392577',5);ring(x,y,r,hot?'#ffe67f':'#fffaf0',3);ring(x,y,2,'#fff',3)}
+ if(inside()){let r=active?13+15*depth:15;ring(x,y,r,'#91392577',5);ring(x,y,r,hot?'#ffe67f':'#fffaf0',3);ring(x,y,2,'#fff',3)}
  requestAnimationFrame(frame)
 }
 fresh();requestAnimationFrame(frame)
