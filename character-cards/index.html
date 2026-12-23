@@ -32,14 +32,14 @@ svg{width:1.26cqw;height:1.26cqw}
 @media(max-width:750px){nav{transform:scale(1.25)}}</style><main><section><div id="scene"></div><nav aria-label="角色"></nav><div id="where" aria-live="polite"></div></section>
 <footer><strong id="clock"></strong><span>點角色卡切換視角　·　洗澡或如廁時只到門口</span><button id="mode">改為橫排直卡</button><button style="margin-left:0" id="next">切換時段　→</button></footer></main>
 <script>
-const names=['凜香','小春','澪'],actions=['在房間','閱讀中','畫畫中','洗澡中','如廁中','在房間'],places=['房間','閱讀','畫畫','浴室門口','廁所門口'],times=['午後','傍晚','晚間','翌晨'],plan=[[0,1,4],[0,1,2],[0,4,5],[3,1,5]];
+const names=['凜香','小春','澪'],actions={0:'在房間',3:'洗澡中',4:'如廁中'},places={3:'浴室門口',4:'廁所門口'},times=['午後','傍晚','晚間','翌晨'],plan=[[0,1,4],[0,1,2],[0,4,5],[3,1,5]];
 const paths=['M2 11 12 3l10 8M5 10v11h5v-7h4v7h5V10','M12 6Q7 3 2 5v14q5-2 10 1 5-3 10-1V5q-5-2-10 1v14','M8 15 19 3q3-1 2 2L11 17M9 15q-5-1-5 4l-2 2q10 1 9-5z','M4 20V6q0-6 7-2l2 2M8 10l9-7M10 8q-1-5 5-3M13 12l1 2m3-5 2 2m-1 4 2 2m-5 1 1 2','M6 10h12v11H6zM8 10V7a4 4 0 1 1 8 0v3M12 14v3','M2 11 12 3l10 8M5 10v11h5v-7h4v7h5V10'];
 let t=0,who=0;const $=id=>document.getElementById(id),nav=document.querySelector('nav');
 let cards=names.map((name,i)=>{let b=document.createElement('button');b.className='card';b.style.setProperty('--pos',[4,50,96][i]+'%');b.innerHTML='<div class="face"></div><b>'+name+'</b><div class="status"></div>';b.onclick=()=>{who=i;render()};nav.append(b);return b});
-function render(){
- cards.forEach((b,i)=>{let a=plan[t][i];b.setAttribute('aria-pressed',i===who);b.style.setProperty('--accent',a===3?'#a9e5fc':a===4?'#dfcdfd':'#b4efd6');b.lastChild.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[a]+'"/></svg>'+actions[a]});
+const statusFor=scene=>scene===3||scene===4?scene:0;function render(){
+ cards.forEach((b,i)=>{let a=statusFor(plan[t][i]);b.setAttribute('aria-pressed',i===who);b.style.setProperty('--accent',a===3?'#a9e5fc':a===4?'#dfcdfd':'#b4efd6');b.lastChild.innerHTML='<svg viewBox="0 0 24 24"><path d="'+paths[a]+'"/></svg>'+actions[a]});
  let a=plan[t][who],s=$('scene');s.className=a===5?'idle':a?'atlas':'home';s.style.backgroundSize=a&&a!==5?'242% 352%':'cover';s.style.backgroundPosition=a&&a!==5?((a%2?'7.5%':'92.5%')+' '+(a<3?'59.4%':'99.7%')):'center';
- $('where').textContent=(a===0||a===5)?names[who]+'的房間':a<3?names[who]+'的房間　·　'+actions[a]:places[a]+'　·　'+names[who]+actions[a];$('clock').textContent='預覽時段　'+times[t];
+ $('where').textContent=statusFor(a)===0?names[who]+'的房間':places[a]+'　·　'+names[who]+actions[a];$('clock').textContent='預覽時段　'+times[t];
 }
 $('next').onclick=()=>{t=(t+1)%plan.length;render()};render()
 const side=$('side').sheet;
